@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#06070b" />
+  <title>Lumina — Aesthetic Curator</title>
+  <meta name="description" content="On-device aesthetic intelligence that ranks your photos and finds your best shot. Nothing ever leaves your device." />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/styles.css" />
+
+  <link rel="icon" href="data:image/svg+xml,&lt;svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'&gt;&lt;text y='.9em' font-size='90'&gt;✦&lt;/text&gt;&lt;/svg&gt;" />
+</head>
+<body>
+  <!-- Three.js animated background -->
+  <canvas id="bg-canvas" aria-hidden="true"></canvas>
+  <div id="bg-fallback" aria-hidden="true"></div>
+  <div class="grain" aria-hidden="true"></div>
+
+  <!-- Top navigation -->
+  <header class="nav" id="nav">
+    <a class="brand" href="#top" aria-label="Lumina home">
+      <span class="brand__mark" aria-hidden="true">✦</span>
+      <span class="brand__name">Lumina</span>
+    </a>
+    <div class="nav__right">
+      <span class="chip chip--engine" id="engine-pill" data-state="idle"
+            title="The FGAesQ neural aesthetic model (CVPR 2026), running fully in this browser.">
+        <span class="chip__dot chip__dot--engine"></span> <span id="engine-pill-text">FGAesQ</span>
+      </span>
+      <span class="chip chip--privacy" title="All analysis runs locally in your browser.">
+        <span class="chip__dot"></span> 100% on-device
+      </span>
+      <button class="btn btn--ghost" id="nav-cta" type="button">Start</button>
+    </div>
+  </header>
+
+  <main id="top">
+    <!-- ===================== HERO / INTAKE ===================== -->
+    <section class="hero" id="hero">
+      <div class="hero__inner">
+        <p class="eyebrow reveal">FGAesQ · state-of-the-art aesthetic assessment, in your browser</p>
+        <h1 class="hero__title reveal">
+          Find your <em>best</em> shot.
+        </h1>
+        <p class="hero__sub reveal">
+          Lumina runs <strong>FGAesQ</strong> — the CVPR&nbsp;2026 fine-grained image-aesthetics
+          model — right here in your browser to judge every photo like a curator, then ranks the
+          series to surface the single strongest frame. Everything happens locally; your images
+          never leave this device.
+        </p>
+
+        <!-- Drop zone -->
+        <div class="dropzone reveal" id="dropzone" tabindex="0" role="button"
+             aria-label="Add photos. Click to browse, or drag and drop images here.">
+          <input type="file" id="file-input" accept="image/*" multiple hidden />
+          <input type="file" id="dir-input" accept="image/*" multiple hidden webkitdirectory />
+          <div class="dropzone__visual" aria-hidden="true">
+            <div class="dropzone__orb"></div>
+          </div>
+          <div class="dropzone__body">
+            <p class="dropzone__title">Drop your photos here</p>
+            <p class="dropzone__hint">or choose how to add them</p>
+            <div class="dropzone__actions">
+              <button class="btn btn--primary" id="btn-files" type="button">
+                <svg viewBox="0 0 24 24" class="ico" aria-hidden="true"><path d="M4 16l4.6-5.6 3 3.6 3.4-4.4L20 16M5 4h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z"/></svg>
+                Select photos
+              </button>
+              <button class="btn btn--soft" id="btn-folder" type="button">
+                <svg viewBox="0 0 24 24" class="ico" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+                Scan a folder
+              </button>
+              <button class="btn btn--ghost" id="btn-demo" type="button" title="Load six sample photos — one good frame and five degraded variants">
+                <svg viewBox="0 0 24 24" class="ico" aria-hidden="true"><path d="M5 3l2.5 5L13 9.5 8 12l-3 5-1.5-5.5L0 9l5-1zM17 12l1.7 3.3L22 17l-3.3 1.7L17 22l-1.7-3.3L12 17l3.3-1.7z" transform="scale(0.9) translate(1,1)"/></svg>
+                Try a sample series
+              </button>
+            </div>
+            <p class="dropzone__meta">JPG · PNG · WebP · HEIC · AVIF — up to a few hundred at once</p>
+          </div>
+        </div>
+
+        <ul class="trust reveal" aria-label="Why Lumina">
+          <li><span class="trust__k">State of the art</span><span class="trust__v">The actual FGAesQ network (CVPR 2026 oral), not a lookalike</span></li>
+          <li><span class="trust__k">On-device</span><span class="trust__v">173 MB of neural weights, zero uploads, fully private</span></li>
+          <li><span class="trust__k">Explainable</span><span class="trust__v">Score distributions plus five classical signals per photo</span></li>
+        </ul>
+      </div>
+
+      <div class="scroll-hint" aria-hidden="true"><span></span></div>
+    </section>
+
+    <!-- ===================== STAGING ===================== -->
+    <section class="panel workspace" id="workspace" hidden>
+      <div class="panel__head">
+        <div>
+          <h2 class="panel__title">Your series</h2>
+          <p class="panel__sub" id="stage-count">0 photos ready</p>
+        </div>
+        <div class="panel__tools">
+          <button class="btn btn--soft" id="btn-add-more" type="button">Add more</button>
+          <button class="btn btn--ghost" id="btn-clear" type="button">Clear</button>
+          <button class="btn btn--primary" id="btn-analyze" type="button">
+            <span class="btn__label">Analyse &amp; rank</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="stage-grid" id="stage-grid" aria-live="polite"></div>
+
+      <!-- progress overlay -->
+      <div class="analyzing" id="analyzing" hidden>
+        <div class="analyzing__card">
+          <div class="ring ring--big" id="progress-ring">
+            <svg viewBox="0 0 120 120">
+              <circle class="ring__track" cx="60" cy="60" r="52"></circle>
+              <circle class="ring__value" cx="60" cy="60" r="52" id="progress-arc"></circle>
+            </svg>
+            <div class="ring__center">
+              <span class="ring__num" id="progress-num">0</span><span class="ring__pct">%</span>
+            </div>
+          </div>
+          <p class="analyzing__label" id="analyzing-label">Studying composition…</p>
+          <p class="analyzing__sub" id="analyzing-sub">Decoding pixels, running the neural curator</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== RESULTS ===================== -->
+    <section class="panel results" id="results" hidden>
+      <div class="panel__head">
+        <div>
+          <p class="eyebrow">The verdict</p>
+          <h2 class="panel__title">Your best shot</h2>
+          <p class="panel__sub" id="results-engine"></p>
+        </div>
+        <div class="panel__tools">
+          <div class="seg" role="tablist" aria-label="Sort order">
+            <button class="seg__btn is-active" data-sort="rank" role="tab">By rank</button>
+            <button class="seg__btn" data-sort="order" role="tab">By order</button>
+          </div>
+          <button class="btn btn--soft" id="btn-restart" type="button">New session</button>
+        </div>
+      </div>
+
+      <!-- Winner showcase -->
+      <article class="winner" id="winner"></article>
+
+      <!-- Ranked grid -->
+      <h3 class="rank-heading">Full ranking</h3>
+      <div class="rank-grid" id="rank-grid"></div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <p>Lumina · aesthetic intelligence in the browser · built with vanilla JS, onnxruntime-web &amp; Three.js</p>
+    <p class="footer__fine">Neural scoring by <a href="https://yzc-ippl.github.io/FG-IAA/" target="_blank" rel="noopener">FGAesQ</a> (CVPR 2026), exported to ONNX and executed entirely on this device.</p>
+  </footer>
+
+  <!-- FGAesQ model loader dock -->
+  <aside class="model-dock" id="model-dock" hidden aria-live="polite">
+    <div class="model-dock__row">
+      <span class="model-dock__glyph" aria-hidden="true">⚡</span>
+      <div class="model-dock__text">
+        <p class="model-dock__title">FGAesQ neural engine</p>
+        <p class="model-dock__state" id="model-dock-state">Preparing…</p>
+      </div>
+      <span class="model-dock__pct" id="model-dock-pct"></span>
+    </div>
+    <div class="model-dock__track"><span class="model-dock__bar" id="model-dock-bar"></span></div>
+  </aside>
+
+  <!-- Detail modal -->
+  <div class="modal" id="modal" hidden>
+    <div class="modal__backdrop" data-close></div>
+    <div class="modal__panel" role="dialog" aria-modal="true" aria-label="Photo detail">
+      <button class="modal__close" data-close aria-label="Close">✕</button>
+      <div class="modal__body" id="modal-body"></div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <!-- App logic (classic scripts) -->
+  <script src="js/lib/ort/ort.min.js" defer></script>
+  <script src="js/aesthetics.js" defer></script>
+  <script src="js/fgaesq.js" defer></script>
+  <script src="js/app.js" defer></script>
+  <!-- Vendored Three.js (global build) + animated background -->
+  <script src="js/lib/three.min.js" defer></script>
+  <script src="js/gradient-background.js" defer></script>
+</body>
+</html>

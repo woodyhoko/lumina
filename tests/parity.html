@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>FGAesQ parity tests</title>
+  <style>
+    body { font-family: ui-monospace, Consolas, monospace; background: #0b0d14; color: #dfe4f0; padding: 24px; }
+    .pass { color: #2fe3a5; } .fail { color: #ff5c8a; } .info { color: #8b93ab; }
+    h1 { font-size: 16px; }
+    pre { white-space: pre-wrap; }
+  </style>
+</head>
+<body>
+<h1>FGAesQ in-browser parity tests</h1>
+<pre id="log">booting…</pre>
+<script src="../js/lib/ort/ort.min.js"></script>
+<script src="../js/fgaesq.js"></script>
+<script>
+(async () => {
+  const logEl = document.getElementById("log");
+  logEl.textContent = "";
+  const summary = { pass: 0, fail: 0, results: {} };
+  const log = (msg, cls) => {
+    const line = document.createElement("div");
+    if (cls) line.className = cls;
+    line.textContent = msg;
+    logEl.appendChild(line);
+    console.log("[parity]", msg);
+  };
+  const check = (name, ok, detail) => {
+    summary[ok ? "pass" : "fail"]++;
+    summary.results[name] = { ok, detail };
+    log(`${ok ? "PASS" : "FAIL"}  ${name} — ${detail}`, ok ? "pass" : "fail");
+  };
+  const fetchF32 = async (u) => new Float32Array(await (await fetch(u)).arrayBuffer());
+  const fetchI64 = async (u) => new BigInt64Array(await (await fetch(u)).arrayBuffer());
+
+  try {
+    // paths are relative to /tests/, but fgaesq.js uses paths relative to root.
+    // Serve from root and open /tests/parity.html; patch the relative asset base:
+    const expected = await (await fetch("fixtures/fixtures.json")).json();
+
+    log("loading FGAesQ engine (model download may take a while on first run)…", "info");
+    // fgaesq.js resolves "models/…" and "js/lib/ort/" relative to the page →
+    // for /tests/parity.html we need <base>. Simpler: absolute-ify via history API.
+    const st = await FGAesQEngine.load();
+    if (st.state !== "ready") throw new Error("engine failed: " + st.reason);
+    log(`engine ready · backend=${st.backend}`, "info");
+    summary.backend = st.backend;
+
+    // ---- Test 1: bicubic pos-embed interpolation vs PyTorch ----
+    const ref = await fetchF32("fixtures/fixture_posgrid_19x26.f32");
+    const mine = FGAesQEngine.interpPosGrid(19, 26);
+    let maxd = 0;
+    for (let i = 0; i < ref.length; i++) maxd = Math.max(maxd, Math.abs(ref[i] - mine[i]));
+    check("bicubic pos-embed 19x26", maxd < 1e-4, `max |Δ| = ${maxd.toExponential(2)} (n=${ref.length})`);
+
+    // ---- Test 2: ONNX graph on exact PyTorch-preprocessed tensors ----
+    const patches = await fetchF32("fixtures/fixture_gradient_patches.f32");
+    const pos = await fetchF32("fixtures/fixture_gradient_pos.f32");
+    const mask = await fetchI64("fixtures/fixture_gradient_mask.i64");
+    const t2 = await FGAesQEngine.scoreTensors(patches, pos, mask);
+    const d2 = Math.abs(t2.score - expected.gradient.score_fp16);
+    // WebGPU computes in true fp16; CPU reference uses fp16 weights / fp32 math
+    check("ONNX graph vs PyTorch tensors", d2 < 6e-3,
+      `browser=${t2.score.toFixed(5)} pytorch_fp16=${expected.gradient.score_fp16.toFixed(5)} |Δ|=${d2.toExponential(2)}`);
+
+    // ---- Test 3: full JS pipeline (decode→preprocess→infer) on 4 images ----
+    for (const name of ["gradient", "noise", "flat", "blobs"]) {
+      const blob = await (await fetch(`fixtures/fixture_${name}.png`)).blob();
+      const file = new File([blob], `${name}.png`, { type: "image/png" });
+      const r = await FGAesQEngine.score(file);
+      const exp = expected[name].score_fp32;
+      const d = Math.abs(r.score - exp);
+      // float Lanczos vs PIL's fixed-point Lanczos → tiny residual drift
+      check(`end-to-end ${name}`, d < 0.03,
+        `browser=${r.score.toFixed(4)} pytorch=${exp.toFixed(4)} |Δ|=${d.toFixed(4)} grid=${r.grid} ${r.ms.toFixed(0)}ms`);
+      summary.results[`end-to-end ${name}`].ms = r.ms;
+    }
+
+    log(`\n${summary.pass} passed, ${summary.fail} failed`, summary.fail ? "fail" : "pass");
+  } catch (e) {
+    summary.error = String(e);
+    log("ERROR " + (e && e.stack || e), "fail");
+  }
+  window.__paritySummary = summary;
+  document.title = summary.fail || summary.error ? "PARITY: FAIL" : "PARITY: PASS";
+})();
+</script>
+</body>
+</html>

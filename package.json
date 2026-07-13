@@ -1,0 +1,6 @@
+{
+  "dependencies": {
+    "onnxruntime-node": "^1.27.0",
+    "puppeteer": "^25.3.0"
+  }
+}
