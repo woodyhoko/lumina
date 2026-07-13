@@ -79,14 +79,20 @@ const FGAesQEngine = (() => {
       return buf;
     }
     const reader = res.body.getReader();
-    const out = new Uint8Array(total);
+    const chunks = [];
     let got = 0;
     for (;;) {
       const { done, value } = await reader.read();
       if (done) break;
-      out.set(value, got);
+      chunks.push(value);
       got += value.length;
-      if (onPct) onPct(Math.min(1, got / total));
+      if (total && onPct) onPct(Math.min(1, got / total));
+    }
+    const out = new Uint8Array(got);
+    let offset = 0;
+    for (const c of chunks) {
+      out.set(c, offset);
+      offset += c.length;
     }
     if (cache) { try { await cache.put(url, new Response(out.buffer.slice(0))); } catch (e) {} }
     return out.buffer;
